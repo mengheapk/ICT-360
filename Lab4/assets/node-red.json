@@ -1,0 +1,157 @@
+[
+    {
+        "id": "47f54a9d07f3c242",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "ee1d95325fdacb13",
+        "type": "mqtt in",
+        "z": "47f54a9d07f3c242",
+        "name": "",
+        "topic": "/aupp/esp32/group5",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "ad0c507077b9cba7",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 320,
+        "wires": [
+            [
+                "db12c099cb056016",
+                "03f3c008fb19a313"
+            ]
+        ]
+    },
+    {
+        "id": "db12c099cb056016",
+        "type": "debug",
+        "z": "47f54a9d07f3c242",
+        "name": "debugger",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 340,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "03f3c008fb19a313",
+        "type": "json",
+        "z": "47f54a9d07f3c242",
+        "name": "",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 330,
+        "y": 240,
+        "wires": [
+            [
+                "e6751ef424c242d9"
+            ]
+        ]
+    },
+    {
+        "id": "e6751ef424c242d9",
+        "type": "function",
+        "z": "47f54a9d07f3c242",
+        "name": "function",
+        "func": "var data = msg.payload;\n\n// If payload is still a string, parse it first\nif (typeof data === \"string\") {\n    data = JSON.parse(data);\n}\n\nmsg.payload = [\n    {\n        // Fields — numeric values only\n        body_temp   : parseFloat(data.body_temp),\n        fever_flag  : parseInt(data.fever_flag),\n        gas_raw     : parseInt(data.gas_raw),\n        gas_avg     : parseFloat(data.gas_avg),\n        room_temp   : parseFloat(data.room_temp),\n        pressure    : parseFloat(data.pressure),\n        altitude    : parseFloat(data.altitude),\n        ds3231_time : data.timestamp,\n        risk_level  : data.risk_level\n    },\n];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 240,
+        "wires": [
+            [
+                "3c17a221214dbff3"
+            ]
+        ]
+    },
+    {
+        "id": "3c17a221214dbff3",
+        "type": "influxdb out",
+        "z": "47f54a9d07f3c242",
+        "influxdb": "60dd2b41b53cd3f6",
+        "name": "",
+        "measurement": "group5",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "organisation",
+        "bucket": "bucket",
+        "x": 800,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "ad0c507077b9cba7",
+        "type": "mqtt-broker",
+        "name": "",
+        "broker": "broker.hivemq.com",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "60dd2b41b53cd3f6",
+        "type": "influxdb",
+        "hostname": "127.0.0.1",
+        "port": 8086,
+        "protocol": "http",
+        "database": "lab4",
+        "name": "influxdb",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "1.x",
+        "url": "http://localhost:8086",
+        "timeout": 10,
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "db0349931f6737ae",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-influxdb": "0.7.0"
+        }
+    }
+]

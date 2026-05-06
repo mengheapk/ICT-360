@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>IoT Smart Parking System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #040810;
+      --panel:    #080f1c;
+      --card:     #0c1628;
+      --border:   #1a2d4a;
+      --blue:     #00c8ff;
+      --green:    #00ff88;
+      --red:      #ff3b5c;
+      --amber:    #ffaa00;
+      --muted:    #4a6a8a;
+      --dim:      #1e3050;
+      --text:     #e8f4ff;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: 'Montserrat', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* grid background */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* scan line */
+    .scan {
+      position: fixed; left: 0; right: 0; height: 1px; top: 0;
+      background: linear-gradient(90deg, transparent, var(--blue), transparent);
+      opacity: 0.4; animation: scanDown 8s linear infinite;
+      pointer-events: none; z-index: 50;
+    }
+    @keyframes scanDown { from{top:0} to{top:100vh} }
+
+    .page {
+      position: relative; z-index: 1;
+      height: 100vh;
+      display: flex; flex-direction: column;
+      padding: 14px 16px; gap: 12px;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 20px; flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(0,200,255,0.08);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--blue), #00ffcc);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; box-shadow: 0 0 16px rgba(0,200,255,0.4);
+    }
+    .brand h1 {
+      font-size: clamp(14px, 1.8vw, 20px);
+      font-weight: 800; letter-spacing: 0.5px;
+      background: linear-gradient(90deg, var(--blue), #00ffcc);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand p { font-size: 10px; color: var(--muted); letter-spacing: 2px; margin-top: 2px; font-weight: 500; }
+
+    .header-right { display: flex; align-items: center; gap: 14px; }
+    .live-badge {
+      display: flex; align-items: center; gap: 7px;
+      background: rgba(0,255,136,0.07); border: 1px solid rgba(0,255,136,0.2);
+      border-radius: 20px; padding: 5px 13px;
+      font-size: 10px; font-weight: 700; color: var(--green); letter-spacing: 3px;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green); box-shadow: 0 0 6px var(--green);
+      animation: blink 1.5s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .clock { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 1px; }
+
+    /* ── MAIN GRID: left wide, right narrow ── */
+    .body {
+      display: grid;
+      grid-template-columns: 1fr 260px;
+      gap: 12px; flex: 1; min-height: 0;
+    }
+
+    .left  { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+    .right { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px 18px;
+    }
+
+    .sec-title {
+      font-size: 9px; font-weight: 700;
+      letter-spacing: 3px; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 14px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .sec-title::after { content:''; flex:1; height:1px; background: linear-gradient(90deg,var(--border),transparent); }
+
+    /* ── SLOT COUNT BANNER ── */
+    .slot-banner {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 24px;
+    }
+
+    .slot-label { font-size: 11px; font-weight: 700; letter-spacing: 3px; color: var(--muted); margin-bottom: 6px; }
+
+    .slot-count {
+      font-size: clamp(38px, 5vw, 56px);
+      font-weight: 900; line-height: 1;
+    }
+    .slot-count.green { color: var(--green); text-shadow: 0 0 24px rgba(0,255,136,0.5); }
+    .slot-count.red   { color: var(--red);   text-shadow: 0 0 24px rgba(255,59,92,0.5); }
+    .slot-count.amber { color: var(--amber); text-shadow: 0 0 24px rgba(255,170,0,0.5); }
+
+    .slot-sub { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+
+    .slot-visual {
+      display: flex; gap: 8px; align-items: center;
+    }
+
+    .slot-pip {
+      width: 36px; height: 52px; border-radius: 8px;
+      border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: 700; letter-spacing: 1px;
+      transition: all 0.3s;
+    }
+    .slot-pip.free { background: rgba(0,255,136,0.1); border-color: rgba(0,255,136,0.35); color: var(--green); }
+    .slot-pip.used { background: rgba(255,59,92,0.1);  border-color: rgba(255,59,92,0.35);  color: var(--red); }
+
+    /* ── SLOT CARDS (3 columns) ── */
+    .slots { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+
+    .slot-card {
+      border-radius: 10px; padding: 14px;
+      position: relative; cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s; overflow: hidden;
+    }
+    .slot-card:hover { transform: translateY(-2px); }
+    .slot-card.available { background: rgba(0,255,136,0.07); border: 1px solid rgba(0,255,136,0.28); }
+    .slot-card.occupied  { background: rgba(255,59,92,0.08);  border: 1px solid rgba(255,59,92,0.32); }
+    .slot-card.available:hover { box-shadow: 0 0 16px rgba(0,255,136,0.3); }
+    .slot-card.occupied:hover  { box-shadow: 0 0 16px rgba(255,59,92,0.3); }
+
+    .sc-num  { font-size: 9px; font-weight: 700; letter-spacing: 3px; color: var(--muted); margin-bottom: 6px; }
+    .sc-stat { font-size: 16px; font-weight: 800; }
+    .slot-card.available .sc-stat { color: var(--green); }
+    .slot-card.occupied  .sc-stat { color: var(--red); }
+    .sc-dot {
+      position: absolute; top: 12px; right: 12px;
+      width: 9px; height: 9px; border-radius: 50%;
+    }
+    .slot-card.available .sc-dot { background: var(--green); box-shadow: 0 0 7px var(--green); animation: blink 2s infinite; }
+    .slot-card.occupied  .sc-dot { background: var(--red);   box-shadow: 0 0 7px var(--red); }
+    .sc-info { font-size: 10px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+
+    /* ── STATUS ROW (Gate · Light · Entry · Exit) ── */
+    .status-row {
+      display: grid; grid-template-columns: repeat(4,1fr);
+      gap: 10px; flex-shrink: 0;
+    }
+
+    .status-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+      position: relative; overflow: hidden; justify-content: center;
+    }
+    .status-card::before {
+      content: ''; position: absolute; top:0; left:0; right:0; height:2px; border-radius:12px 12px 0 0;
+    }
+    .status-card.blue-t::before  { background: linear-gradient(90deg,transparent,var(--blue),transparent); }
+    .status-card.green-t::before { background: linear-gradient(90deg,transparent,var(--green),transparent); }
+    .status-card.amber-t::before { background: linear-gradient(90deg,transparent,var(--amber),transparent); }
+    .status-card.red-t::before   { background: linear-gradient(90deg,transparent,var(--red),transparent); }
+
+    .st-lbl { font-size: 9px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+    .st-icon { font-size: 28px; }
+    .st-val  { font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+    .st-val.green { color: var(--green); text-shadow: 0 0 12px rgba(0,255,136,0.45); }
+    .st-val.red   { color: var(--red);   text-shadow: 0 0 12px rgba(255,59,92,0.45); }
+    .st-val.blue  { color: var(--blue);  text-shadow: 0 0 12px rgba(0,200,255,0.45); }
+    .st-val.amber { color: var(--amber); text-shadow: 0 0 12px rgba(255,170,0,0.45); }
+
+    /* ── RIGHT PANEL: Temp + Gate Control ── */
+    .temp-block { flex-shrink: 0; }
+
+    .temp-main-row { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 14px; }
+
+    .temp-big {
+      font-size: clamp(36px, 4.5vw, 52px); font-weight: 900; line-height: 1;
+      color: var(--amber); text-shadow: 0 0 24px rgba(255,170,0,0.5);
+    }
+    .temp-big sup { font-size: 0.42em; vertical-align: super; }
+
+    .temp-meta { padding-bottom: 4px; }
+    .temp-meta .t-status { font-size: 10px; font-weight: 800; letter-spacing: 3px; color: var(--amber); }
+    .temp-meta .t-hum    { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+    .temp-meta .t-sensor { font-size: 10px; font-weight: 500; color: var(--dim); margin-top: 2px; letter-spacing: 1px; }
+
+    /* humidity bar */
+    .hum-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .hum-lbl { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 2px; white-space: nowrap; }
+    .hum-bar { flex:1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .hum-fill { height:100%; border-radius:3px; background: linear-gradient(90deg,var(--blue),#00ffcc); box-shadow: 0 0 6px rgba(0,200,255,0.4); transition: width 1s ease; }
+    .hum-val { font-size: 11px; font-weight: 700; color: var(--blue); white-space: nowrap; }
+
+    /* gate control */
+    .gate-block { flex: 1; display: flex; flex-direction: column; }
+
+    .gate-display {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+    }
+    .gate-lbl  { font-size: 9px; font-weight: 700; letter-spacing: 3px; color: var(--muted); margin-bottom: 4px; }
+    .gate-val  { font-size: 18px; font-weight: 800; letter-spacing: 2px; }
+    .gate-val.open   { color: var(--green); text-shadow: 0 0 12px rgba(0,255,136,0.5); }
+    .gate-val.closed { color: var(--red);   text-shadow: 0 0 12px rgba(255,59,92,0.5); }
+
+    .gate-btns { display: flex; flex-direction: column; gap: 8px; }
+
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px; border-radius: 9px; border: none; cursor: pointer;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 11px; font-weight: 800;
+      letter-spacing: 2px; text-transform: uppercase; transition: all 0.2s;
+    }
+    .btn-open  { background: rgba(0,255,136,0.1); border: 1px solid rgba(0,255,136,0.3); color: var(--green); }
+    .btn-open:hover  { background: rgba(0,255,136,0.18); box-shadow: 0 0 14px rgba(0,255,136,0.25); transform: translateY(-1px); }
+    .btn-close { background: rgba(255,59,92,0.1);  border: 1px solid rgba(255,59,92,0.3);  color: var(--red); }
+    .btn-close:hover { background: rgba(255,59,92,0.18);  box-shadow: 0 0 14px rgba(255,59,92,0.25);  transform: translateY(-1px); }
+
+    /* relay toggles */
+    .relay-list { display: flex; flex-direction: column; gap: 5px; }
+    .relay-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 12px;
+    }
+    .relay-name { font-size: 12px; font-weight: 700; }
+    .relay-name span { display:block; font-size:9px; font-weight:600; color:var(--muted); letter-spacing:2px; margin-top:1px; }
+    .toggle { position:relative; width:40px; height:22px; flex-shrink:0; }
+    .toggle input { display:none; }
+    .track {
+      position:absolute; inset:0; border-radius:11px;
+      background:var(--border); cursor:pointer; transition:background 0.3s;
+    }
+    .track::after {
+      content:''; position:absolute; top:3px; left:3px;
+      width:14px; height:14px; border-radius:50%;
+      background:var(--muted); transition:transform 0.3s,background 0.3s;
+    }
+    input:checked + .track { background:rgba(0,255,136,0.18); border:1px solid rgba(0,255,136,0.4); }
+    input:checked + .track::after { transform:translateX(18px); background:var(--green); box-shadow:0 0 6px var(--green); }
+
+    /* ── FOOTER ── */
+    footer {
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 1px solid var(--border); padding-top: 8px; flex-shrink: 0;
+    }
+    footer p { font-size: 9px; font-weight: 600; color: var(--dim); letter-spacing: 2px; }
+    .esp-badge {
+      background: rgba(0,200,255,0.07); border: 1px solid rgba(0,200,255,0.18);
+      border-radius: 5px; padding: 3px 10px;
+      font-size: 9px; font-weight: 700; color: var(--blue); letter-spacing: 2px;
+    }
+  </style>
+</head>
+<body>
+<div class="scan"></div>
+
+<div class="page">
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🅿</div>
+      <div>
+        <h1>Smart Parking System</h1>
+        <p>Real-time monitoring &amp; control · ESP32</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- BODY -->
+  <div class="body">
+
+    <!-- LEFT -->
+    <div class="left">
+
+      <!-- SLOT BANNER -->
+      <div class="panel" style="flex-shrink:0;">
+        <div class="sec-title">Parking Slots</div>
+        <div class="slot-banner">
+          <div>
+            <div class="slot-label">AVAILABLE SLOTS</div>
+            <div class="slot-count green" id="slot-count">3/3</div>
+            <div class="slot-sub" id="slot-sub">All slots free</div>
+          </div>
+          <div class="slot-visual" id="slot-pips">
+            <div class="slot-pip free" id="pip-1">S1</div>
+            <div class="slot-pip free" id="pip-2">S2</div>
+            <div class="slot-pip free" id="pip-3">S3</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SLOT CARDS -->
+      <div class="panel" style="flex-shrink:0;">
+        <div class="sec-title">Individual Slots</div>
+        <div class="slots">
+          <div class="slot-card available" id="slot-1" onclick="toggleSlot(1)">
+            <div class="sc-dot"></div>
+            <div class="sc-num">SLOT · 01</div>
+            <div class="sc-stat">Available</div>
+            <div class="sc-info">— free</div>
+          </div>
+          <div class="slot-card available" id="slot-2" onclick="toggleSlot(2)">
+            <div class="sc-dot"></div>
+            <div class="sc-num">SLOT · 02</div>
+            <div class="sc-stat">Available</div>
+            <div class="sc-info">— free</div>
+          </div>
+          <div class="slot-card available" id="slot-3" onclick="toggleSlot(3)">
+            <div class="sc-dot"></div>
+            <div class="sc-num">SLOT · 03</div>
+            <div class="sc-stat">Available</div>
+            <div class="sc-info">— free</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATUS ROW -->
+      <div class="status-row" style="flex:1; align-content:stretch;">
+
+        <div class="status-card blue-t">
+          <div class="st-lbl">Gate</div>
+          <div class="st-icon">🚧</div>
+          <div class="st-val blue" id="st-gate">OPEN</div>
+        </div>
+
+        <div class="status-card green-t">
+          <div class="st-lbl">Parking Light</div>
+          <div class="st-icon">💡</div>
+          <div class="st-val green" id="st-light">ON</div>
+        </div>
+
+        <div class="status-card amber-t">
+          <div class="st-lbl">Entry Sensor</div>
+          <div class="st-icon">🔵</div>
+          <div class="st-val green" id="st-entry">Clear</div>
+        </div>
+
+        <div class="status-card amber-t">
+          <div class="st-lbl">Exit Sensor</div>
+          <div class="st-icon">🔴</div>
+          <div class="st-val green" id="st-exit">Clear</div>
+        </div>
+
+      </div>
+
+
+
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right">
+
+      <!-- TEMPERATURE -->
+      <div class="panel temp-block">
+        <div class="sec-title">Temperature &amp; Humidity</div>
+        <div class="temp-main-row">
+          <div class="temp-big" id="temp-big">32<sup>°C</sup></div>
+          <div class="temp-meta">
+            <div class="t-status" id="temp-status">NORMAL</div>
+            <div class="t-hum">Humidity: <span id="hum-val">49%</span></div>
+            <div class="t-sensor">Sensor: DHT22</div>
+          </div>
+        </div>
+        <div class="hum-row">
+          <div class="hum-lbl">HUM</div>
+          <div class="hum-bar"><div class="hum-fill" id="hum-bar" style="width:49%"></div></div>
+          <div class="hum-val" id="hum-val2">49%</div>
+        </div>
+      </div>
+
+      <!-- GATE CONTROL -->
+      <div class="panel gate-block">
+        <div class="sec-title">Gate Control</div>
+        <div class="gate-display">
+          <div>
+            <div class="gate-lbl">Current Status</div>
+            <div class="gate-val open" id="gate-display">OPEN</div>
+          </div>
+          <span style="font-size:26px;">🚧</span>
+        </div>
+        <div class="gate-btns">
+          <button class="btn btn-open"  onclick="setGate('open')">🔓 &nbsp;Open Gate</button>
+          <button class="btn btn-close" onclick="setGate('closed')">🔒 &nbsp;Close Gate</button>
+        </div>
+      </div>
+
+      <!-- PARKING LIGHT CONTROL -->
+      <div class="panel gate-block">
+        <div class="sec-title">Parking Light</div>
+        <div class="gate-display">
+          <div>
+            <div class="gate-lbl">Current Status</div>
+            <div class="gate-val" id="light-display" style="color:var(--green);text-shadow:0 0 12px rgba(0,255,136,0.5);">ON</div>
+          </div>
+          <span style="font-size:26px;">💡</span>
+        </div>
+        <div class="gate-btns">
+          <button class="btn btn-open"  onclick="sendCmd('light_on')">💡 &nbsp;Light ON</button>
+          <button class="btn btn-close" onclick="sendCmd('light_off')">🌑 &nbsp;Light OFF</button>
+          <button class="btn" style="background:rgba(0,200,255,0.1);border:1px solid rgba(0,200,255,0.3);color:var(--blue);" onclick="sendCmd('light_auto')">⚡ &nbsp;Auto</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>© IOT SMART PARKING SYSTEM · ESP32 PLATFORM</p>
+    <div class="esp-badge">ESP32 · CONNECTED</div>
+  </footer>
+
+</div>
+
+<script>
+  // Clock
+  const clockEl = document.getElementById('clock');
+  function tick() { clockEl.textContent = new Date().toLocaleTimeString('en-US',{hour12:true}); }
+  tick(); setInterval(tick, 1000);
+
+  // ── SEND COMMAND TO ESP32 VIA BRIDGE ──
+  async function sendCmd(cmd) {
+    try {
+      await fetch(`/api/command?cmd=${cmd}`);
+    } catch(e) {
+      console.error('Command failed:', e);
+    }
+  }
+
+  // ── GATE CONTROL ──
+  function setGate(state) {
+    sendCmd(state === 'open' ? 'open' : 'close');
+  }
+
+  function syncGateRelay() {
+    const on = document.getElementById('r1').checked;
+    sendCmd(on ? 'open' : 'close');
+  }
+
+  // ── LIGHT CONTROL ──
+  function syncLight() {
+    const on = document.getElementById('r2').checked;
+    sendCmd(on ? 'light_on' : 'light_off');
+  }
+
+  // ── UPDATE UI FROM STATUS ──
+  function updateUI(s) {
+    // Slots summary
+    const occ    = s.slot_status.filter(Boolean).length;
+    const avail  = s.slots;
+    const countEl = document.getElementById('slot-count');
+    countEl.textContent = avail + '/3';
+    countEl.className   = 'slot-count ' + (avail===3?'green': avail===0?'red':'amber');
+    document.getElementById('slot-sub').textContent =
+      occ===0 ? 'All slots free' : occ===3 ? 'Parking full' : avail+' slot'+(avail>1?'s':'')+' available';
+
+    // Pips
+    for (let i = 1; i <= 3; i++) {
+      const pip = document.getElementById('pip-'+i);
+      if (pip) pip.className = 'slot-pip ' + (s.slot_status[i-1] ? 'used' : 'free');
+    }
+
+    // Slot cards
+    for (let i = 1; i <= 3; i++) {
+      const card = document.getElementById('slot-'+i);
+      if (!card) continue;
+      const occ = s.slot_status[i-1];
+      card.className = 'slot-card ' + (occ ? 'occupied' : 'available');
+      card.querySelector('.sc-stat').textContent = occ ? 'Occupied' : 'Available';
+      card.querySelector('.sc-info').textContent = occ ? 'in use' : '— free';
+    }
+
+    // Gate
+    const gateOpen = s.gate === 'OPEN';
+    const gd  = document.getElementById('gate-display');
+    const stg = document.getElementById('st-gate');
+    gd.textContent  = gateOpen ? 'OPEN' : 'CLOSED';
+    gd.className    = 'gate-val ' + (gateOpen ? 'open' : 'closed');
+    stg.textContent = gateOpen ? 'OPEN' : 'CLOSED';
+    stg.className   = 'st-val ' + (gateOpen ? 'green' : 'red');
+
+    // Light
+    const lightOn = s.light === 'ON';
+    const stl = document.getElementById('st-light');
+    const ld  = document.getElementById('light-display');
+    stl.textContent = lightOn ? 'ON' : 'OFF';
+    stl.className   = 'st-val ' + (lightOn ? 'green' : 'red');
+    if (ld) {
+      ld.textContent   = lightOn ? 'ON' : 'OFF';
+      ld.style.color   = lightOn ? 'var(--green)' : 'var(--red)';
+      ld.style.textShadow = lightOn ? '0 0 12px rgba(0,255,136,0.5)' : '0 0 12px rgba(255,59,92,0.5)';
+    }
+
+    // Entry / Exit sensors
+    const ste = document.getElementById('st-entry');
+    const stx = document.getElementById('st-exit');
+    ste.textContent = s.car_entry ? 'Car Detected' : 'Clear';
+    ste.className   = 'st-val ' + (s.car_entry ? 'red' : 'green');
+    stx.textContent = s.car_exit  ? 'Car Detected' : 'Clear';
+    stx.className   = 'st-val ' + (s.car_exit  ? 'red' : 'green');
+
+    // Temp & humidity
+    const t = s.temp;
+    const h = s.hum;
+    document.getElementById('temp-big').innerHTML      = t + '<sup>°C</sup>';
+    document.getElementById('temp-status').textContent = t > 35 ? 'WARNING' : 'NORMAL';
+    document.getElementById('temp-status').style.color = t > 35 ? 'var(--red)' : 'var(--amber)';
+    document.getElementById('hum-val').textContent     = h + '%';
+    document.getElementById('hum-val2').textContent    = h + '%';
+    document.getElementById('hum-bar').style.width     = h + '%';
+  }
+
+  // ── POLL STATUS EVERY 2 SECONDS ──
+  async function poll() {
+    try {
+      const r = await fetch('/api/status');
+      const s = await r.json();
+      updateUI(s);
+    } catch(e) {
+      console.error('Poll failed:', e);
+    }
+  }
+
+  poll();
+  setInterval(poll, 2000);
+</script>
+</body>
+</html>
